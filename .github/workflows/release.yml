@@ -154,9 +154,24 @@ jobs:
           name: windows-x64-cuda
           path: dist/*.zip*
 
-  publish:
+  windows-cpu:
+    needs: meta
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build and package
+        shell: pwsh
+        run: scripts/package.ps1 -Variant cpu -Version "${{ needs.meta.outputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-cpu
+          path: dist/*.zip*
+
+publish:
     if: needs.meta.outputs.publish == 'true'
-    needs: [meta, linux-vulkan, linux-cuda, windows-vulkan, windows-cuda]
+    needs: [meta, linux-vulkan, linux-cuda, windows-vulkan, windows-cuda, windows-cpu]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
