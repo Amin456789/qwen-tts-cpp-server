@@ -1,13 +1,8 @@
+
 # Release: portable packages for Linux and Windows.
-#   - Vulkan package (CPU + Vulkan backends): the default download, runs on
-#     NVIDIA, AMD and Intel GPUs with just the driver, CPU otherwise.
-#   - CUDA package (CPU + CUDA backends, cudart + cuBLAS included).
-# Runs on every push to main (publishes the GitHub Release v<VERSION>, with
-# the packages and their .sha256, unless that release already exists: bump
-# the VERSION file to cut a new one), on a v* tag, or by hand from the
-# Actions tab (packages only, as workflow artifacts).
-# Building CUDA needs no GPU: nvcc compiles on the hosted runner ; a GPU is
-# only needed to run the result.
+#   - Vulkan package (CPU + Vulkan backends).
+#   - CUDA package (CPU + CUDA backends).
+#   - CPU-only package for Windows x64.
 name: Release
 
 on:
@@ -79,8 +74,6 @@ jobs:
   linux-cuda:
     needs: meta
     runs-on: ubuntu-22.04
-    # CUDA 12.4 on Ubuntu 22.04 (glibc 2.35) ; architectures from
-    # CMakeLists.txt (Turing to Ada).
     container: nvidia/cuda:12.4.1-devel-ubuntu22.04
     steps:
       - name: Dependencies
@@ -117,8 +110,6 @@ jobs:
           $sdk = "C:\VulkanSDK\$env:VULKAN_SDK_VERSION"
           "VULKAN_SDK=$sdk" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           "$sdk\Bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
-      # ggml-vulkan wants SPIRV-Headers as a CMake package and the Windows
-      # SDK installer does not ship its config files: build the matching tag.
       - name: SPIRV-Headers
         shell: pwsh
         run: |
@@ -157,9 +148,19 @@ jobs:
   windows-cpu:
     needs: meta
     runs-on: windows-2022
-    # remaining CPU steps here
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build and package
+        shell: pwsh
+        run: scripts/package.ps1 -Variant cpu -Version "${{ needs.meta.outputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-cpu
+          path: dist/*.zip*
 
- publish:
+  publish:
     if: needs.meta.outputs.publish == 'true'
     needs: [meta, linux-vulkan, linux-cuda, windows-vulkan, windows-cuda, windows-cpu]
     runs-on: ubuntu-22.04
